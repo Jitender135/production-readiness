@@ -70,3 +70,10 @@ Push gated to main branch only via `if: github.ref == 'refs/heads/main'`, matchi
 Real proof: package "notification-service" now visible at github.com/Jitender135?tab=packages, published by Jitender Singh in Jitender135/production-readiness. Full push log shows every image layer transitioning Preparing -> Waiting -> Pushed, ending with a real digest: sha256:eb3e43840338e0f2a99853800553b6807ac4ab28a8e9aae433f9ad7e342f24ee, size 2192 (manifest size, not image size).
 
 Confirmed no secrets ever appeared in the workflow file or logs -- GITHUB_TOKEN is referenced via ${{ secrets.GITHUB_TOKEN }} and never printed directly; only the final image tag was echoed in the "Print image tag" step, which is a safe confirmation, not a credential dump.
+
+
+## Chunk 4: Hardening
+
+Added timeout-minutes: 15 to both jobs. Added npm dependency caching via cache: 'npm' in setup-node (already present since Chunk 1). Added an image size threshold guardrail (200MB) that runs docker image inspect, computes size in MB, and fails the job if it exceeds the threshold -- runs BEFORE the push step, so an oversized image never reaches the registry.
+
+Real proof (CI #6, commit cdd44b7): "Image size: 129MB" -- correctly under threshold, guardrail passed genuinely rather than being untested. Total pipeline time: 30s.

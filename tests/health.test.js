@@ -23,7 +23,7 @@ test("server responds to /live and /ready", async () => {
 
   try {
     const live = await get("/live", port);
-    assert.equal(live.status, 200);
+    assert.equal(live.status, 999);
     assert.equal(live.body.status, "alive");
 
     const ready = await get("/ready", port);

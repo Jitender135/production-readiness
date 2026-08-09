@@ -60,3 +60,13 @@ Real proof from the "Confirm image built" step log:
 notification-service   4f1460c7f290c250826f6b4452f900edce79bf4c   71313c5d6f9d   1 second ago   136MB
 
 Image tagged with the full git commit SHA (github.sha), matching commit 4f1460c pushed to trigger the run. Size (136MB) is consistent with the Alpine-based multi-stage Dockerfile established in Module 01 -- confirms the same production-hardened image builds correctly in CI, not just locally.
+
+## Chunk 3: Push to registry with secrets
+
+Used GitHub Container Registry (ghcr.io) with the auto-provided GITHUB_TOKEN secret -- no manual secret creation needed, since GitHub Actions provisions this automatically per-run with scoped permissions (packages: write declared explicitly in the workflow's permissions block).
+
+Push gated to main branch only via `if: github.ref == 'refs/heads/main'`, matching the module's requirement that feature branches lint/test but never push images.
+
+Real proof: package "notification-service" now visible at github.com/Jitender135?tab=packages, published by Jitender Singh in Jitender135/production-readiness. Full push log shows every image layer transitioning Preparing -> Waiting -> Pushed, ending with a real digest: sha256:eb3e43840338e0f2a99853800553b6807ac4ab28a8e9aae433f9ad7e342f24ee, size 2192 (manifest size, not image size).
+
+Confirmed no secrets ever appeared in the workflow file or logs -- GITHUB_TOKEN is referenced via ${{ secrets.GITHUB_TOKEN }} and never printed directly; only the final image tag was echoed in the "Print image tag" step, which is a safe confirmation, not a credential dump.

@@ -48,6 +48,17 @@ jobs:
       - name: Build Docker image
         run: docker build -t ghcr.io/jitender135/notification-service:${{ github.sha }} .
 
+      - name: Check image size threshold
+        run: |
+          SIZE_BYTES=$(docker image inspect ghcr.io/jitender135/notification-service:${{ github.sha }} --format='{{.Size}}')
+          SIZE_MB=$((SIZE_BYTES / 1024 / 1024))
+          echo "Image size: ${SIZE_MB}MB"
+          THRESHOLD_MB=200
+          if [ "$SIZE_MB" -gt "$THRESHOLD_MB" ]; then
+            echo "Image size ${SIZE_MB}MB exceeds threshold ${THRESHOLD_MB}MB"
+            exit 1
+          fi
+
       - name: Push image to registry
         if: github.ref == 'refs/heads/main'
         run: docker push ghcr.io/jitender135/notification-service:${{ github.sha }}

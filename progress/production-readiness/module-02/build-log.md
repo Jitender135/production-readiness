@@ -93,3 +93,20 @@ This is a genuinely more precise finding than the generic symptom description: a
 
 ### Cleanup
 Reset main to the last known-good commit (2d46453), force-pushed to overwrite the broken cache-path commit on origin, deleted feature/break-test both locally and remotely. Confirmed clean state via git log and git status before proceeding to FIX.
+
+## FIX: Verified all three issues resolved with real evidence
+
+Confirmed via direct file inspection (commit 3be9ba5) that main's workflow already had: no debug echo of secrets, the branch gate present on the push step, and no cache-path override.
+
+Issue 1 (secrets): confirmed by inspection -- no echo of secrets.GITHUB_TOKEN anywhere in the file.
+
+Issue 2 (cache): re-ran on main (commit 3be9ba5). Setup Node.js log showed "Cache hit for: node-cache-Linux-x64-npm-2b368bea..." and "Cache restored successfully" -- genuine cache hit confirmed, not just absence of error.
+
+Issue 3 (branch gate): first verification attempt revealed a NEW real bug -- the workflow trigger was still `branches: [main]` from Module 02's original BUILD chunk, meaning feature branches got NO CI runs at all (not even lint-and-test), which is stricter than intended and defeats the purpose of pre-merge feedback. Confirmed by pushing an empty commit to feature/verify-fix and finding zero matching runs in the Actions list.
+
+Fixed by changing the trigger to `branches: ['**']` (all branches) while keeping the step-level `if: github.ref == 'refs/heads/main'` gate on the push step specifically -- this is the correct combination the module actually intends: lint+test run everywhere for fast feedback, only main triggers a registry push.
+
+Re-verified (CI #14, commit 0159f56, feature/verify-fix branch): lint-and-test ran normally, build-and-push ran and succeeded in 16s, with "Push image to registry" showing the skip icon and 0s runtime while every other step (build, size check, print tag) executed normally. This proves the fix precisely: the branch builds and validates but the actual push is gated correctly.
+
+## Cleanup
+Deleted feature/verify-fix branch after verification.

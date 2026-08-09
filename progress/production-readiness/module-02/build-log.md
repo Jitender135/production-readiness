@@ -77,3 +77,19 @@ Confirmed no secrets ever appeared in the workflow file or logs -- GITHUB_TOKEN 
 Added timeout-minutes: 15 to both jobs. Added npm dependency caching via cache: 'npm' in setup-node (already present since Chunk 1). Added an image size threshold guardrail (200MB) that runs docker image inspect, computes size in MB, and fails the job if it exceeds the threshold -- runs BEFORE the push step, so an oversized image never reaches the registry.
 
 Real proof (CI #6, commit cdd44b7): "Image size: 129MB" -- correctly under threshold, guardrail passed genuinely rather than being untested. Total pipeline time: 30s.
+
+## BREAK: Three injected bugs, real evidence for each
+
+### Symptom 1: Secret exposure via echo
+Added a "Debug print token" step: echo "Using token ${{ secrets.GITHUB_TOKEN }}". Pushed on feature/break-test (CI #9). Real result: GitHub's automatic secret masking caught it -- log showed "Using token ***", not the actual value. Important nuance: this is GitHub auto-masking a recognized GITHUB_TOKEN pattern, not the echo command being safe. A manually-created secret with an unusual value, or a token transformed before printing (concatenated, encoded), could bypass this masking. The echo itself remains the real bug regardless of whether masking caught it this time -- masking is a safety net, not a fix, and should never be relied on as the actual defense.
+
+### Symptom 3: Unintended deployment from feature branch
+Changed trigger from branches: [main] to branches: ['**'] and removed the if: github.ref == 'refs/heads/main' gate from the push step. Pushed on feature/break-test (CI #9). Real result: build-and-push ran and succeeded in 14s, confirmed via the job graph showing both jobs green on a non-main branch -- an actual image was pushed to the registry from unmerged, unreviewed code.
+
+### Symptom 2: Cache misconfiguration
+Set cache-dependency-path to a nonexistent file (wrong-directory/package-lock.json). Pushed on main (CI #10). Real result differed from the module's described symptom: instead of a silent 3-4x slowdown, the pipeline hard-failed in 9s with "Error: Some specified paths were not resolved, unable to cache dependencies."
+
+This is a genuinely more precise finding than the generic symptom description: actions/setup-node@v4 treats an UNRESOLVABLE cache path as a fatal setup error, not a silent degraded-but-working state. The slowdown symptom the module describes would require a path that resolves successfully but points at the WRONG lockfile (cache key never matches the real dependency state, forcing a full reinstall every run without ever failing outright) -- a subtler, harder-to-notice bug than what was actually reproduced here. Both are real cache misconfiguration failure modes; this one is more visible (hard fail) and therefore arguably less dangerous than the quieter slowdown variant, since a hard failure gets noticed immediately while a silent 3x slowdown might be tolerated for weeks before anyone investigates.
+
+### Cleanup
+Reset main to the last known-good commit (2d46453), force-pushed to overwrite the broken cache-path commit on origin, deleted feature/break-test both locally and remotely. Confirmed clean state via git log and git status before proceeding to FIX.

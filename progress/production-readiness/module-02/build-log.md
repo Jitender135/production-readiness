@@ -52,3 +52,11 @@ Unprompted bonus finding: GitHub flagged a real, current warning -- "Node.js 20 
 
 Verified fix: CI #3 (commit 058103f) passed clean in 10s, deprecation warning gone.
 
+## Chunk 2: Docker build stage with SHA tagging
+
+Added a build job gated on lint-and-test via `needs: lint-and-test`. Confirmed via GitHub Actions UI (CI #4, commit 4f1460c) that build only started after lint-and-test succeeded -- jobs ran sequentially as expected, not in parallel, consistent with the sequential pipeline shape chosen in DECIDE.
+
+Real proof from the "Confirm image built" step log:
+notification-service   4f1460c7f290c250826f6b4452f900edce79bf4c   71313c5d6f9d   1 second ago   136MB
+
+Image tagged with the full git commit SHA (github.sha), matching commit 4f1460c pushed to trigger the run. Size (136MB) is consistent with the Alpine-based multi-stage Dockerfile established in Module 01 -- confirms the same production-hardened image builds correctly in CI, not just locally.

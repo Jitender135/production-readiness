@@ -1,0 +1,54 @@
+\# Module 02 Build Log
+
+
+
+\## Repo setup
+
+Discovered a pre-existing .git repo scoped to the entire home directory (C:/Users/Jitender singh), showing thousands of unrelated files as untracked. Did not delete it (unknown origin, risky to remove blind) -- instead ran `git init` inside production-readiness specifically, correctly scoping a new repo to just this project. Verified via `git rev-parse --show-toplevel`.
+
+
+
+Pushed to a real GitHub repo: https://github.com/Jitender135/production-readiness
+
+
+
+\## Chunk 1: Lint + Test pipeline
+
+Set up real ESLint (not a placeholder) and a real integration-style test that spawns the actual server process and curls /live and /ready -- mirrors the manual verification done throughout Module 01.
+
+
+
+Real bug found immediately: initial ESLint config flagged `process` and `console` as undefined (no-undef errors) because Node.js globals weren't declared in eslint.config.js. This was a config bug, not an app bug -- fixed by adding globals: { process, console, setTimeout } to the config.
+
+
+
+Verified locally before pushing: `npm run lint` and `npm test` both pass clean.
+
+
+
+Wrote .github/workflows/ci.yml with checkout -> setup-node (with npm cache) -> npm ci -> lint -> test, triggered on push to main.
+
+
+
+Pushed commit 5a795f8. Confirmed via GitHub Actions UI: CI #1 ran and passed in 25 seconds on real GitHub infrastructure, not simulated locally.
+
+
+
+\## PAUSE: Fail-fast drill
+
+
+
+Intentionally added an unused variable to src/server.js, pushed. Real GitHub Actions run (CI #2, commit 750c1e5) failed in 14s total, with the lint step alone taking 11s -- the test step never ran at all, confirming fail-fast behavior works correctly in a sequential pipeline.
+
+
+
+GitHub's own annotation pinpointed the exact error: src/server.js#L23, "'unusedVariable' is assigned a value but never used" -- matching the local ESLint output exactly.
+
+
+
+Unprompted bonus finding: GitHub flagged a real, current warning -- "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24." This wasn't part of the intentional break; it surfaced because the workflow's setup-node version (20) was already stale against GitHub's runner requirements. Fixed by reverting the lint violation and pinning node-version to 24 in the same commit.
+
+
+
+Verified fix: CI #3 (commit 058103f) passed clean in 10s, deprecation warning gone.
+

@@ -26,3 +26,17 @@ jobs:
 
       - name: Test
         run: npm test
+
+  build:
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t notification-service:${{ github.sha }} .
+
+      - name: Confirm image built
+        run: docker images notification-service:${{ github.sha }}

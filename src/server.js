@@ -20,3 +20,4 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, () => {
   console.log(`Notification service listening on port ${PORT}`);
 });
+const unusedVariable = 42;

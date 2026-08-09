@@ -122,3 +122,22 @@ Full re-verification passed cleanly:
 - docker ps shows "Up 22 seconds (healthy)" -- healthcheck genuinely passing
 
 Lesson: the DECIDE-step reasoning (Debian for glibc safety) was sound in the abstract, but should have been checked against this service's actual dependency profile before committing -- a service with zero native dependencies doesn't need Debian's compatibility guarantees, and the cost (100MB+ baked-in runtime overhead) wasn't worth paying for a risk that didn't apply. Decisions made without full information should be revisited once real constraints (the 200MB target) surface, not defended after the fact.
+
+
+# Module 02 Build Log
+
+## Repo setup
+Discovered a pre-existing .git repo scoped to the entire home directory (C:/Users/Jitender singh), showing thousands of unrelated files as untracked. Did not delete it (unknown origin, risky to remove blind) -- instead ran `git init` inside production-readiness specifically, correctly scoping a new repo to just this project. Verified via `git rev-parse --show-toplevel`.
+
+Pushed to a real GitHub repo: https://github.com/Jitender135/production-readiness
+
+## Chunk 1: Lint + Test pipeline
+Set up real ESLint (not a placeholder) and a real integration-style test that spawns the actual server process and curls /live and /ready -- mirrors the manual verification done throughout Module 01.
+
+Real bug found immediately: initial ESLint config flagged `process` and `console` as undefined (no-undef errors) because Node.js globals weren't declared in eslint.config.js. This was a config bug, not an app bug -- fixed by adding globals: { process, console, setTimeout } to the config.
+
+Verified locally before pushing: `npm run lint` and `npm test` both pass clean.
+
+Wrote .github/workflows/ci.yml with checkout -> setup-node (with npm cache) -> npm ci -> lint -> test, triggered on push to main.
+
+Pushed commit 5a795f8. Confirmed via GitHub Actions UI: CI #1 ran and passed in 25 seconds on real GitHub infrastructure, not simulated locally.
